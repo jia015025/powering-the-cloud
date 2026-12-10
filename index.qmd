@@ -1,0 +1,314 @@
+---
+pagetitle: "Powering the Cloud: Virginia's new kind of electricity demand"
+description-meta: "A scrolling data story on 382 Virginia data centers and what their electricity demand means for the grid."
+author-meta: "Jiayi Li"
+format:
+  html:
+    minimal: true
+    page-layout: custom
+    embed-resources: false
+    css: story.css
+    include-in-header:
+      text: |
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+resources:
+  - d3.min.js
+  - story.js
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| include: false
+# All data preparation and every number in the text come from story_data.R
+source("story_data.R")
+n <- nums
+html <- function(x) cat("\n```{=html}\n", x, "\n```\n", sep = "")
+```
+
+```{r}
+#| results: asis
+# Hand the prepared data to the D3 charts in story.js
+html(paste0("<script>window.STORY = ", toJSON(story_data, auto_unbox = TRUE, digits = NA), ";</script>"))
+```
+
+```{r}
+#| results: asis
+html(sprintf('<div class="progress" id="progress"></div>
+<nav class="topnav" id="topnav">
+  <a class="brand" href="#top">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M2 12C5 6.5 8.5 4 12 4s7 2.5 10 8c-3 5.5-6.5 8-10 8s-7-2.5-10-8Z" stroke="#1B1F24" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="#1F5FA6"/></svg>
+    Powering the Cloud
+  </a>
+  <ul>
+    <li><a href="#fast">01 Fast</a></li>
+    <li><a href="#spreading">02 Spreading</a></li>
+    <li><a href="#clock">03 Around the clock</a></li>
+    <li><a href="#grid">04 The grid</a></li>
+    <li><a href="#explore">05 Explore</a></li>
+  </ul>
+  <a class="cta" href="#explore">Find a site</a>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-text">
+    <div class="eyebrow">Virginia data centers, 2011 to 2024</div>
+    <h1>A new kind of electricity demand<span class="cursor">_</span></h1>
+    <p class="lede">Virginia hosts more data center capacity than anywhere on Earth. Satellite images of %d facilities show what that demand looks like: it <strong>arrived fast</strong>, it is <strong>spreading</strong> beyond Ashburn, and it <strong>runs around the clock</strong>. Grid planning built for one hub and one summer peak will fall short.</p>
+    <p class="question"><span>The question for the Virginia Department of Energy:</span> what kind of demand has the boom created, and where should grid planning look first? New lines and substations take years to build, so the answer is needed before the load arrives.</p>
+    <div class="roadmap">
+      <a class="road" href="#fast"><div class="no">01</div><div class="v">%s</div><div class="l"><b>It arrived fast.</b> Share of capacity built in 2017 or later.</div></a>
+      <a class="road" href="#spreading"><div class="no">02</div><div class="v">%s &rarr; %s</div><div class="l"><b>It is spreading.</b> Prince William&rsquo;s share of the region, 2016 to 2024.</div></a>
+      <a class="road" href="#clock"><div class="no">03</div><div class="v">%s</div><div class="l"><b>It runs around the clock.</b> Share of Virginia&rsquo;s power plant capacity needed every hour.</div></a>
+      <a class="road" href="#grid"><div class="no">04</div><div class="v">%s</div><div class="l"><b>It tests the grid.</b> Share of 2020 to 2024 capacity more than 1 km from a substation.</div></a>
+      <a class="road" href="#explore"><div class="no">05</div><div class="v">%s</div><div class="l"><b>Where to look first.</b> Share of predicted power in large campuses.</div></a>
+    </div>
+  </div>
+</header>',
+  n$n_sites, pct(n$share_2017), pct(n$pw_2016), pct(n$pw_2024), pct(n$load_mean / n$cap_mw), pct(n$far_share), pct(n$lc_mw)))
+```
+
+```{r}
+#| results: asis
+src <- "Source: Ghate et al. (2026), UVA Dataverse. Predicted built-out power; each estimate is about &plusmn;31%."
+leg <- '<div class="legend"><span><i style="background:#1F5FA6"></i>Prince William</span><span><i style="background:#56606B"></i>Loudoun</span><span><i style="background:#A7AFB8"></i>Fairfax and Manassas</span><span><i style="background:#D3D8DE"></i>Rest of Virginia</span></div>'
+html(sprintf('
+<section id="fast">
+  <div class="chapter-head reveal">
+    <div class="kicker">01 / It arrived fast</div>
+    <h2>Most of this demand is less than eight years old</h2>
+    <p>Scroll to build Virginia&rsquo;s data center fleet year by year. Each block is one data center, stacked in the year it was built; its height is its predicted power when fully built out.</p>
+  </div>
+  <div class="scrolly" data-chart="build">
+    <div class="steps">
+      <div class="step" data-step="0"><div class="card"><div class="yr">2011 to 2016</div>
+        <p>For six years, Virginia added data centers slowly. Only <strong>%d facilities</strong> appear in this period, about <strong>%s MW</strong> in total.</p></div></div>
+      <div class="step" data-step="1"><div class="card"><div class="yr">2017</div>
+        <p>Then the build-out began. In 2017 alone, about <strong>%s MW</strong> of new capacity appeared, more than the six previous years combined.</p></div></div>
+      <div class="step" data-step="2"><div class="card"><div class="yr">2018 to 2024</div>
+        <p>It never slowed down. By 2024 the fleet reached about <strong>%s MW</strong>, and <strong>%s</strong> of it was built in 2017 or later. The 2024 bar is likely incomplete, because new sites take time to show up in satellite images.</p></div></div>
+      <div class="step" data-step="3"><div class="card"><div class="yr">How big</div>
+        <p>Together these buildings have about <strong>%s million square feet</strong> of floor space, roughly <strong>%d Pentagons</strong>, nearly all of it less than eight years old. Utility plans made before 2017 could not have seen most of this load coming.</p>
+        <p>Where did it all go? The next chart splits every year by area.</p></div></div>
+    </div>
+    <div class="sticky"><div class="frame">
+      <div class="frame-head"><div class="chart-title">Predicted power added each year, Virginia data centers, 2011 to 2024</div>
+        <div class="chart-sub">Megawatts (MW). One block per data center.</div></div>
+      <div class="frame-body" id="build-frame">
+        <div class="overlay counter"><div class="v" id="build-count">0</div><div class="l">MW built so far</div></div>
+      </div>
+      <div class="source">%s</div>
+    </div></div>
+  </div>
+</section>',
+  n$n_before, fmt(n$mw_before), fmt(n$mw_2017), fmt(n$total_mw), pct(n$share_2017),
+  fmt(n$floor_sqft / 1e6), round(n$pentagons), src))
+```
+
+```{r}
+#| results: asis
+html(sprintf('
+<div class="block reveal" id="heat">
+  <div class="panel">
+    <div class="chart-title">Predicted power added each year, by area, 2011 to 2024</div>
+    <div class="chart-sub">Each cell is one area in one year; darker means more megawatts added. Hover a cell for the value and the number of sites.</div>
+    <div id="heat-chart"></div>
+    <div class="source">%s</div>
+    <p class="note"><strong>%s</strong> of all predicted power is in Northern Virginia. Read across a row to see when an area took off, and down a column to see where each year&rsquo;s capacity went. The dark band starts in 2017 and never fades in Loudoun. <span class="k-P">Prince William</span> is the only other row that stays warm in almost every year since, peaking in 2022; that is the spread the next chapter maps. The 2024 column is likely incomplete.</p>
+  </div>
+</div>', src, pct(n$nova_share)))
+```
+
+```{r}
+#| results: asis
+html(sprintf('
+<section id="spreading">
+  <div class="chapter-head reveal">
+    <div class="kicker">02 / It is spreading</div>
+    <h2>Ashburn is still the center. It is no longer the whole story.</h2>
+    <p>Scroll to move through time. Each circle is a data center at its real location; its area shows predicted power. Sites from earlier periods become open circles.</p>
+  </div>
+  <div class="scrolly" data-chart="map">
+    <div class="steps">
+      <div class="step" data-step="0"><div class="card"><div class="yr">All of Virginia</div>
+        <p>Outside the north there is only one notable hub, in Mecklenburg County near the North Carolina border. <strong>%s</strong> of the state&rsquo;s capacity sits in one small corner.</p></div></div>
+      <div class="step" data-step="1"><div class="card"><div class="yr">2011 to 2015</div>
+        <p>Zoom in. The early sites gather around <strong>Ashburn</strong> in Loudoun County, the place known as Data Center Alley. Prince William holds just <strong>%s</strong> of capacity built so far.</p></div></div>
+      <div class="step" data-step="2"><div class="card"><div class="yr">2016 to 2019</div>
+        <p>The 2017 surge fills in Ashburn, but a second cluster forms to the south. <span class="k-P">Prince William</span> takes <strong>%s</strong> of this period&rsquo;s new capacity.</p></div></div>
+      <div class="step" data-step="3"><div class="card"><div class="yr">2020 to 2024</div>
+        <p>In the latest period, <strong>%s</strong> of new capacity landed in <span class="k-P">Prince William</span>, and its share of everything built so far reaches <strong>%s</strong>. Loudoun still holds %s, so Ashburn is not shrinking. The region is widening.</p></div></div>
+      <div class="step" data-step="4"><div class="card"><div class="yr">Up close, near Manassas</div>
+        <p>Zoom into one Prince William cluster. These are the real building outlines, traced from satellite images and colored by when each was built. Of the %d data center buildings here, <strong>%d</strong> went up in 2020 to 2024 and <strong>%d</strong> in 2016 to 2019. Whole campuses appeared in a few years.</p>
+        <p>The new sites are not bigger than the old ones: the median site was %s, %s, and %s MW in the three periods (Kruskal-Wallis %s). The growth came from more sites in more places, which is why location matters for planning.</p></div></div>
+    </div>
+    <div class="sticky"><div class="frame">
+      <div class="frame-head"><div class="chart-title" id="map-title">Data centers in Virginia</div>
+        <div class="chart-sub" id="map-sub">Circle area shows predicted power.</div></div>
+      <div class="frame-body" id="map-frame">
+        <div class="overlay meter"><div class="v" id="map-share">&nbsp;</div><div class="l" id="map-share-l"></div></div>
+      </div>
+      %s
+      <div class="source">%s County boundaries: U.S. Census Bureau.</div>
+    </div></div>
+  </div>
+</section>',
+  pct(n$nova_share), pct(n$pw_2015), pct(n$new_2), pct(n$new_3), pct(n$pw_2024), pct(n$loudoun_end),
+  n$close_n, n$close_3, n$close_2,
+  round(n$med_size[1]), round(n$med_size[2]), round(n$med_size[3]), sprintf("p = %.2f", n$size_p), leg, src))
+```
+
+```{r}
+#| results: asis
+html(sprintf('
+<section id="clock">
+  <div class="chapter-head reveal">
+    <div class="kicker">03 / It runs around the clock</div>
+    <h2>Always on, and it adds up</h2>
+    <p>Fast, spreading demand would be easier to plan for if it came and went. It does not. Homes and offices use power in waves: low at night, high on hot afternoons. Data centers do not. The model behind this data predicts that a site draws almost the same power at 3 a.m. as at 3 p.m., with a daily swing of only about %s%%. So the question for the grid is not when they peak, but how big the always-on block has become.</p>
+  </div>
+  <div class="block reveal">
+    <div class="panel" id="load">
+      <div class="grid-2">
+        <div>
+          <div class="chart-title">Predicted typical-day power draw of Virginia data centers built so far, 2012 to 2024</div>
+          <div class="chart-sub">Gigawatts (GW), drawn at every hour of the day. The dashed line is all power plant capacity located in Virginia in 2024. Hover to read a year.</div>
+          <div id="load-chart"></div>
+          <div class="source">%s Capacity: U.S. EIA, State Electricity Profile 2024 (net summer capacity).</div>
+        </div>
+        <div class="side">
+          <div class="big" id="load-big">%s</div>
+          <div class="big-l">of Virginia&rsquo;s in-state power plant capacity, needed every hour by data centers built through 2024</div>
+          <p>In 2016 the sites drew about <strong>%s GW</strong> around the clock. By 2024 the same measure reached <strong>%s GW</strong>. Servers account for about %s GW of it; cooling and other building systems add the rest. Even on the hottest day of the year, the predicted peak rises only %s%%.</p>
+          <p>Run all year, that is about <strong>%s TWh</strong>, compared with %s TWh of electricity sold to all customers in Virginia in 2024.</p>
+          <p class="note">These are model predictions for fully built sites, so they are an upper bound on today&rsquo;s use, not meter readings. The model gives every site the same daily shape, so this page does not chart the hours one by one. Virginia also imports much of its power, so in-state capacity is a benchmark of scale, not a limit.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>',
+  round(100 * n$load_swing), src, pct(n$load_mean / n$cap_mw),
+  sprintf("%.1f", n$load_2016 / 1000), sprintf("%.1f", n$load_mean / 1000), sprintf("%.1f", n$it_mean / 1000),
+  round(100 * n$hot_up, 1), fmt(n$twh), fmt(n$eia_twh)))
+```
+
+```{r}
+#| results: asis
+html(sprintf('
+<section id="grid">
+  <div class="chapter-head reveal">
+    <div class="kicker">04 / It tests the grid</div>
+    <h2>Fast, spreading, always-on demand has to connect somewhere</h2>
+    <p>Here the three features meet. A large load that arrived in a few years, is landing in new places, and needs power every hour has to connect to the grid somewhere. A data center connects at a substation; sites far from one may need new lines and equipment, which take years to plan and build.</p>
+  </div>
+  <div class="block reveal">
+    <div class="panel" id="swarm">
+      <div class="chart-title">Distance from each Northern Virginia data center to the nearest piece of infrastructure, by period built</div>
+      <div class="chart-sub">Each circle is one data center; its area shows predicted power. Filled circles are past the dashed line; open circles are closer. Switch the infrastructure type:</div>
+      <div class="chips" id="swarm-chips"></div>
+      <div class="readout" id="swarm-readout"></div>
+      <div id="swarm-chart"></div>
+      %s
+      <div class="source">%s</div>
+      <p class="note">On average, the distance to a substation did not clearly change over time, but the far tail grew. In 2020 to 2024, about %s MW (%s of new capacity) sits more than 1 km from a substation. This is not only a southern problem: the far share is %s for new sites in <span class="k-L">Loudoun</span> and %s in <span class="k-P">Prince William</span>. And these sites are neighbors: %s of them stand within 100 m of land mapped as residential. So which sites should a planner check first?</p>
+    </div>
+  </div>
+</section>',
+  leg, src, fmt(n$far_mw), pct(n$far_share), pct(n$far_l), pct(n$far_p), pct(n$near_home)))
+```
+
+```{r}
+#| results: asis
+html(sprintf('
+<section id="explore">
+  <div class="chapter-head reveal">
+    <div class="kicker">05 / Where to look first</div>
+    <h2>Find the sites that matter for your area</h2>
+    <p>Of the 15 largest sites built since 2020, %d are in Prince William and %d in Loudoun. Filter by place, period, and size. Click a site on the map or in the list to see its building outline, its 24-hour load, and how far it is from the grid. Every estimate can be off by about %s, so totals come with a range.</p>
+  </div>
+  <div class="block reveal" id="waffle">
+    <div class="panel">
+      <div class="chart-title">Virginia data centers by facility type: share of sites and share of predicted power</div>
+      <div class="chart-sub">Each grid has 100 squares. Left: one square is 1%% of the %d sites. Right: one square is 1%% of the %s MW. Hover a type to highlight it in both grids.</div>
+      <div id="waffle-chart"></div>
+      <div class="source">%s Facility types are assigned by UVA from predicted IT floor area.</div>
+      <p class="note">Large campuses are <strong>%s</strong> of sites but <strong>%s</strong> of predicted power; enterprise and colocation sites together are %s of sites and only %s of power. A planner who screens the large campuses first covers most of the load with a third of the work.</p>
+    </div>
+  </div>
+  <div class="block">
+    <div class="panel explorer">
+      <div>
+        <div class="flab">Area</div><div class="chips" id="ex-area"></div>
+        <div class="flab">Built</div><div class="chips" id="ex-period"></div>
+        <div class="flab">Minimum size</div>
+        <div class="range-row"><input type="range" id="ex-min" min="0" max="150" step="5" value="0"><span id="ex-min-v">0 MW</span></div>
+        <div class="chart-title" style="font-size:16px">Northern Virginia data centers matching the filters</div>
+        <div class="map" id="ex-map"></div>
+      </div>
+      <div>
+        <div class="kpis" id="ex-kpis"></div>
+        <div class="tbl-wrap"><table class="sites" id="ex-table"></table></div>
+        <div class="detail" id="ex-detail"></div>
+        <div style="margin-top:14px;display:flex;gap:10px"><button class="btn" id="ex-dl">Download these sites (CSV)</button><button class="btn ghost" id="ex-reset">Reset filters</button></div>
+      </div>
+    </div>
+  </div>
+</section>',
+  n$big_p, n$big_l, pct(n$sd_ratio),
+  n$n_sites, fmt(n$total_mw), src, pct(n$lc_n), pct(n$lc_mw), pct(n$small_n), pct(n$small_mw)))
+```
+
+```{=html}
+<section id="means">
+  <div class="chapter-head reveal">
+    <div class="kicker">What this means</div>
+    <h2>Plan for a second center, for every hour, and for sites far from the grid</h2>
+    <p>The data center boom did not just add load. It added a different kind of load: fast, spreading, always on, and often far from existing equipment. For the Virginia Department of Energy and the utilities it works with, each feature points to one change in how grid planning is done.</p>
+  </div>
+  <div class="block reveal">
+    <div class="recs">
+      <div class="rec"><div class="tag">Because it is spreading</div><h3>Treat Prince William as a second center</h3><p>Model it as its own demand center in load forecasts and transmission studies, not as overflow from Ashburn.</p></div>
+      <div class="rec"><div class="tag">Because it runs around the clock</div><h3>Plan firm capacity for every hour</h3><p>Data centers draw almost the same power at 3 a.m. as at 5 p.m. Capacity has to be there all day, not only at the summer peak.</p></div>
+      <div class="rec"><div class="tag">Because it arrived fast and tests the grid</div><h3>Screen large and distant sites early</h3><p>Use ranges, not single numbers, and check the sites far from a substation against utility interconnection records first.</p></div>
+    </div>
+  </div>
+  <div class="block reveal" style="padding-top:40px">
+    <div class="kicker">How sure are we</div>
+    <div class="recs" style="margin-top:14px">
+      <div class="rec limit"><h3>Power is predicted</h3><p>Every megawatt on this page is a model estimate from satellite images, with a typical error of about 31%. Totals are shown with ranges, and single sites should be checked against utility records.</p></div>
+      <div class="rec limit"><h3>Years are estimated</h3><p>Construction years come from image history and are right within a period most of the time but not always, so the story compares periods, not single years. The 2024 count is likely incomplete.</p></div>
+      <div class="rec limit"><h3>The daily shape is assumed</h3><p>The model gives every site the same 24-hour curve, so &ldquo;around the clock&rdquo; rests on that assumption and on how data centers are known to run, not on meter data. Built-out power is an upper bound.</p></div>
+    </div>
+  </div>
+  <div class="block reveal" style="padding-top:40px">
+    <div class="kicker">Next steps</div>
+    <div class="nexts">
+      <p>Compare county totals with Dominion Energy's Integrated Resource Plan load forecasts.</p>
+      <p>Add the pipeline from the PJM interconnection queue and county rezoning records.</p>
+      <p>Check construction years against county permits and certificates of occupancy.</p>
+      <p>Add build dates for lines and substations, and test the model against metered use.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="inner">
+    <div>
+      <h4>Data and method</h4>
+      <p>Data centers: Ghate et al. (2026), a University of Virginia dataset that finds data centers in satellite images and uses a model to predict each site's built-out power, construction year, hourly load, and distance to infrastructure (UVA Dataverse, doi:10.18130/V3/AYLB4S). These are model estimates, not meter readings; each power estimate has a standard deviation of about 31% of its value. County boundaries: U.S. Census Bureau. Northern Virginia follows the JLARC definition (Loudoun, Prince William, Fairfax, and Manassas). Virginia electricity sales: U.S. EIA State Electricity Profile 2024.</p>
+    </div>
+    <div>
+      <h4>About</h4>
+      <p>Powering the Cloud, by Jiayi Li. PPOL 5202 Data Visualization for Data Science, Georgetown University, Fall 2026. Built with R and Quarto; charts drawn with D3.</p>
+    </div>
+  </div>
+</footer>
+<div class="tip" id="tip"></div>
+<script src="d3.min.js"></script>
+<script src="story.js"></script>
+```
