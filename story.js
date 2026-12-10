@@ -468,9 +468,9 @@
   // =====================================================================
   (function waffle() {
     const TYPES = ["Enterprise", "Colocation", "Hyperscale", "Large Campus"];          // design brief fixed order
-    // Large Campus is the point of this chart, so it takes Signal blue; the other types step through grays
-    const TCOL = { "Enterprise": "#D3D8DE", "Colocation": CONTEXT, "Hyperscale": SLATE, "Large Campus": SIGNAL };
-    const TTXT = { "Enterprise": SLATE, "Colocation": SLATE, "Hyperscale": INK, "Large Campus": SIGNAL };
+    // four clearly different hues (validated for color vision deficiency); Large Campus keeps Signal blue
+    const TCOL = { "Enterprise": "#1FA38C", "Colocation": "#A42C68", "Hyperscale": "#E08A1E", "Large Campus": SIGNAL };
+    const TTXT = { "Enterprise": "#147A68", "Colocation": "#8E1F62", "Hyperscale": "#A35F00", "Large Campus": SIGNAL };
     // round shares to 100 squares with the largest-remainder method, so each grid sums to 100
     function squares(val) {
       const tot = sum(TYPES, val), raw = TYPES.map(t => val(t) / tot * 100);
@@ -483,7 +483,7 @@
     }
     const bySites = squares(t => sites.filter(s => s.t === t).length);
     const byMW = squares(t => sum(sites.filter(s => s.t === t), s => s.p));
-    const W = 1100, H = 420, size = 30, gap = 4, grid = 10 * (size + gap);
+    const W = 1100, H = 470, size = 30, gap = 4, grid = 10 * (size + gap);
     const svg = d3.select("#waffle-chart").append("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("height", "auto");
     const gx = [60, W - 60 - grid];
     const panels = [{ name: "Share of sites", d: bySites }, { name: "Share of predicted power", d: byMW }];
@@ -491,6 +491,14 @@
     panels.forEach((pnl, pi) => {
       const g = svg.append("g").attr("transform", `translate(${gx[pi]},40)`);
       g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", -14).style("font-size", "16px").text(pnl.name);
+      // scale note: what one square stands for
+      const key = g.append("g").attr("transform", `translate(0,${grid + 22})`);
+      key.append("rect").attr("width", 14).attr("height", 14).attr("y", -11).attr("rx", 2).attr("fill", "none").attr("stroke", INK);
+      key.append("text").attr("class", "lab").attr("x", 22).attr("y", 0).style("fill", INK)
+        .text(pi === 0 ? `= 1% of sites, about ${Math.round(sites.length / 100)} data centers`
+                       : `= 1% of predicted power, about ${fmt(sum(sites, s => s.p) / 100)} MW`);
+      key.append("text").attr("class", "lab").attr("x", 0).attr("y", 20)
+        .text(pi === 0 ? `100 squares = all ${sites.length} sites` : `100 squares = all ${fmt(sum(sites, s => s.p))} MW`);
       // fill row by row from the bottom left, so each type forms a block
       pnl.d.cells.forEach((t, i) => {
         const col = i % 10, row = 9 - Math.floor(i / 10);
@@ -502,20 +510,23 @@
     // direct labels between the grids, in the fixed order, with both percentages
     const mid = svg.append("g").attr("transform", `translate(${W / 2},${40 + 40})`);
     TYPES.slice().reverse().forEach((t, i) => {
-      const row = mid.append("g").attr("transform", `translate(0,${i * 72})`).style("cursor", "default").datum(t);
+      const row = mid.append("g").attr("transform", `translate(0,${i * 80})`).style("cursor", "default").datum(t);
       const nm = row.append("text").attr("text-anchor", "middle").style("font-weight", 700).style("font-size", "16px");
       nm.append("tspan").style("fill", TCOL[t]).text("\u25A0 ");
       nm.append("tspan").style("fill", TTXT[t]).text(t);
+      const nSites = sites.filter(s => s.t === t).length, mwT = sum(sites.filter(s => s.t === t), s => s.p);
       row.append("text").attr("class", "lab").attr("text-anchor", "middle").attr("y", 22)
         .text(`${bySites.pcts[t]}% of sites → ${byMW.pcts[t] || "under 1"}% of power`);
+      row.append("text").attr("class", "lab").attr("text-anchor", "middle").attr("y", 40).style("font-size", "12px")
+        .text(`${nSites} sites, ${fmt(mwT)} MW`);
       row.on("mouseenter", () => focus(t)).on("mouseleave", () => focus(null));
     });
-    function focus(t) { rects.transition().duration(200).attr("opacity", d => !t || d.t === t ? 1 : 0.15); }
+    function focus(t) { rects.transition("focus").duration(200).attr("opacity", d => !t || d.t === t ? 1 : 0.15); }
     rects.on("mouseenter", (e, d) => { focus(d.t); showTip(e, `<b>${d.t}</b><br>${bySites.pcts[d.t]}% of sites, ${byMW.pcts[d.t]}% of predicted power`); })
       .on("mousemove", (e, d) => showTip(e, `<b>${d.t}</b><br>${bySites.pcts[d.t]}% of sites, ${byMW.pcts[d.t]}% of predicted power`))
       .on("mouseleave", () => { focus(null); hideTip(); });
     onVisible(document.getElementById("waffle"), () => {
-      rects.transition().duration(dur(250)).delay(d => dur(d.i * 8 + d.pi * 150)).attr("fill", d => TCOL[d.t]);
+      rects.transition("fill").duration(dur(250)).delay(d => dur(d.i * 8 + d.pi * 150)).attr("fill", d => TCOL[d.t]);
     }, 0.3);
   })();
 
