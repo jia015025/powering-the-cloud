@@ -1,16 +1,13 @@
-# story_data.R
-# Prepares the data for the scrolling story page (index.qmd).
-# Reads the UVA model output and county boundaries, adds the county of each site,
-# and returns one list that the page turns into JSON for the D3 charts.
+# story_data.R: data for the D3 charts and the numbers in the text
 
 library(dplyr)
 library(sf)
 library(jsonlite)
 
-# ---- County boundaries (U.S. Census Bureau) ----
+# counties
 counties <- st_read("../va_counties.gpkg", quiet = TRUE) |> st_transform(4326)
 
-# ---- Data centers (Ghate et al. 2026, UVA Dataverse) ----
+# data centers
 raw <- read.csv("../ModelOutput.csv", check.names = FALSE)
 
 sites <- st_as_sf(raw, coords = c("lon", "lat"), crs = 4326, remove = FALSE) |>
@@ -23,15 +20,12 @@ sites <- st_as_sf(raw, coords = c("lon", "lat"), crs = 4326, remove = FALSE) |>
   arrange(construction_year, desc(`Predicted_Built-out_Power_mean`)) |>
   mutate(id = row_number())
 
-hourly <- function(prefix) {
-  m <- as.matrix(sites[, sprintf("%s%02d", prefix, 0:23)])
-  round(m, 2)
-}
+hourly <- function(prefix) round(as.matrix(sites[, sprintf("%s%02d", prefix, 0:23)]), 2)
 typical <- hourly("Typical_Day_Facility_Power_mean_AtHour_")
 hottest <- hourly("Peak_Temperature_Day_Facility_Power_mean_AtHour_")
 it_load <- hourly("IT_power_mean_AtHour_")
 
-# footprint polygon is stored as text: [[lat, lon], ...]; flip to [lon, lat]
+# footprints: [lat, lon] -> [lon, lat]
 footprint <- lapply(sites$building_footprint_polygon, function(txt) {
   xy <- fromJSON(txt)
   round(xy[, 2:1], 5)
@@ -46,12 +40,12 @@ site_list <- lapply(seq_len(nrow(sites)), function(i) {
        t = s$Predicted_Facility_Type,
        fl = s$number_of_floors, ba = round(s$total_building_area),
        ds = round(s$distance_to_substation), dt = round(s$distance_to_transmission),
-       dr = round(s$distance_to_residential), dh = round(s$distance_to_highway),
-       h = typical[i, ], k = hottest[i, ], it = it_load[i, ],
+       dr = round(s$distance_to_residential),
+       h = typical[i, ], it = it_load[i, ],
        fp = footprint[[i]])
 })
 
-# ---- County shapes: all of Virginia (simplified) ----
+# county shapes
 geo <- counties |>
   st_transform(3857) |> st_simplify(dTolerance = 250, preserveTopology = TRUE) |> st_transform(4326) |>
   mutate(nova = GEOID %in% c("51059", "51107", "51153", "51683")) |>
@@ -62,7 +56,7 @@ county_geo <- fromJSON(tmp, simplifyVector = FALSE)
 
 story_data <- list(sites = site_list, counties = county_geo)
 
-# ---- Numbers used in the text ----
+# numbers in the text
 nova  <- filter(sites, area != "O")
 power <- sites$`Predicted_Built-out_Power_mean`
 pw    <- nova$`Predicted_Built-out_Power_mean`
@@ -72,8 +66,8 @@ new_share <- function(k) sum(pw[nova$area == "P" & per == k]) / sum(pw[per == k]
 by_year   <- tapply(power, sites$construction_year, sum)
 load_typ  <- colSums(typical)
 load_hot  <- colSums(hottest)
-eia_2024_twh <- 138.044772   # EIA State Electricity Profile 2024, Virginia total retail sales
-eia_2024_cap <- 29147        # EIA State Electricity Profile 2024, Virginia net summer capacity (MW)
+eia_2024_twh <- 138.044772   # EIA 2024, retail sales (TWh)
+eia_2024_cap <- 29147        # EIA 2024, net summer capacity (MW)
 recent    <- per == 3
 far       <- nova$distance_to_substation > 1000
 
@@ -82,20 +76,17 @@ nums <- list(
   total_mw   = sum(power),
   share_2017 = sum(power[sites$construction_year >= 2017]) / sum(power),
   n_before   = sum(sites$construction_year < 2017),
-  n_after    = sum(sites$construction_year >= 2017),
   mw_2017    = by_year[["2017"]],
   mw_before  = sum(power[sites$construction_year < 2017]),
   nova_share = sum(pw) / sum(power),
-  loudoun_mw = sum(power[sites$area == "L"]),
-  pw_mw      = sum(power[sites$area == "P"]),
   floor_sqft = sum(sites$total_building_area),
-  pentagons  = sum(sites$total_building_area) / 6.6e6,   # Pentagon: about 6.6 million sq ft of floor space
-  pw_2015 = cum_share(2015), pw_2016 = cum_share(2016), pw_2019 = cum_share(2019), pw_2024 = cum_share(2024),
-  new_1 = new_share(1), new_2 = new_share(2), new_3 = new_share(3),
+  pentagons  = sum(sites$total_building_area) / 6.6e6,   # Pentagon floor space
+  pw_2015 = cum_share(2015), pw_2016 = cum_share(2016), pw_2024 = cum_share(2024),
+  new_2 = new_share(2), new_3 = new_share(3),
   loudoun_end = sum(pw[nova$area == "L"]) / sum(pw),
   med_size  = tapply(pw, per, median),
   size_p    = kruskal.test(pw ~ per)$p.value,
-  load_min  = min(load_typ), load_max = max(load_typ), load_mean = mean(load_typ),
+  load_mean = mean(load_typ),
   load_swing = (max(load_typ) - min(load_typ)) / min(load_typ),
   hot_up    = max(load_hot) / max(load_typ) - 1,
   it_mean   = mean(colSums(it_load)),
@@ -110,9 +101,7 @@ nums <- list(
   sd_ratio  = median(sites$`Predicted_Built-out_Power_std` / power)
 )
 big15 <- nova |> filter(per == 3) |> slice_max(`Predicted_Built-out_Power_mean`, n = 15)
-nums$l_2016 <- sum(pw[nova$area == "L" & nova$construction_year <= 2016]) / sum(pw[nova$construction_year <= 2016])
-nums$n_nova_2016 <- sum(nova$construction_year <= 2016)
-# the close-up view on the map: buildings around the largest 2020-24 site in Prince William
+# map close-up
 anchor <- nova |> filter(area == "P", construction_year >= 2020) |> slice_max(`Predicted_Built-out_Power_mean`, n = 1)
 close  <- sites |> filter(abs(lat - anchor$lat) < 0.05, abs(lon - anchor$lon) < 0.065)
 nums$close_n <- nrow(close)

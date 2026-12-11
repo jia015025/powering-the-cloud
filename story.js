@@ -1,6 +1,4 @@
-// story.js: charts and scroll interactions for "Powering the Cloud"
-// Colors follow the project design brief (theme_project.R): Prince William is the one
-// highlighted area (signal blue); the other areas are context grays.
+// story.js: D3 charts and scroll interactions
 (function () {
   "use strict";
   const DATA = window.STORY;
@@ -18,7 +16,7 @@
   const sum = (arr, f) => d3.sum(arr, f);
   const dur = ms => (reduce ? 0 : ms);
 
-  // ---------- tooltip ----------
+  // tooltip
   const tip = d3.select("#tip");
   function siteHTML(s) {
     return `<b>${fmt(s.p)} MW</b> <span class="m">&plusmn; ${fmt(s.s)} MW</span><br>` +
@@ -35,7 +33,7 @@
   }
   const hideTip = () => tip.style("opacity", 0);
 
-  // ---------- page chrome ----------
+  // page chrome
   const nav = document.getElementById("topnav");
   const bar = document.getElementById("progress");
   const navLinks = [...document.querySelectorAll(".topnav li a")];
@@ -74,7 +72,7 @@
     d3.select(el).transition().duration(dur(ms)).ease(d3.easeCubicOut)
       .tween("text", () => { const i = d3.interpolate(from, to); return t => { el.textContent = format(i(t)); }; });
   }
-  // d3-geo expects clockwise outer rings; fix any ring that would fill the whole globe
+  // d3-geo needs clockwise outer rings
   function rewind(fc) {
     fc.features.forEach(f => {
       if (d3.geoArea(f) > 2 * Math.PI) {
@@ -87,20 +85,17 @@
   }
   rewind(DATA.counties);
 
-  // =====================================================================
-  // 01 BUILD-UP: each site a block, stacked by year
-  // =====================================================================
+  // 01 build-up
   (function buildUp() {
     const frame = document.getElementById("build-frame");
     const W = 900, H = 600, m = { t: 96, r: 10, b: 34, l: 56 };
     const svg = d3.select(frame).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("preserveAspectRatio", "xMidYMid meet");
     const years = d3.range(2011, 2025);
     const x = d3.scaleBand(years, [m.l, W - m.r]).padding(0.24);
-    const ord = { P: 0, L: 1, F: 2, O: 3 };
     const blocks = [];
     years.forEach(y => {
       let acc = 0;
-      sites.filter(s => s.y === y).sort((a, b) => ord[a.a] - ord[b.a] || b.p - a.p)
+      sites.filter(s => s.y === y).sort((a, b) => b.p - a.p)
         .forEach(s => { blocks.push({ s, y0: acc, y1: acc + s.p }); acc += s.p; });
     });
     const yMax = d3.max(years, y => sum(sites.filter(s => s.y === y), s => s.p));
@@ -124,25 +119,20 @@
     ann.append("text").attr("class", "annot").attr("x", x17).attr("y", yS(tot17) - 32).attr("text-anchor", "middle")
       .text(`2017: ${fmt(tot17)} MW in one year`);
     const counter = document.getElementById("build-count");
-    function show(maxYear, colored) {
+    function show(maxYear) {
       rects.transition().duration(dur(650))
         .delay((d, i) => reduce ? 0 : (d.s.y <= maxYear ? Math.min(900, (d.s.y - 2011) * 40 + (i % 40) * 5) : 0))
         .attr("opacity", d => d.s.y <= maxYear ? 1 : 0)
-        .attr("transform", d => d.s.y <= maxYear ? "translate(0,0)" : "translate(0,-50)")
-        .attr("fill", d => colored ? COL[d.s.a] : SIGNAL);
+        .attr("transform", d => d.s.y <= maxYear ? "translate(0,0)" : "translate(0,-50)");
       tweenNumber(counter, sum(sites.filter(s => s.y <= maxYear), s => s.p), fmt);
     }
     scrolly("build", i => {
-      if (i === 0) { show(2016, false); ann.transition().attr("opacity", 0); }
-      if (i === 1) { show(2017, false); ann.transition().delay(500).attr("opacity", 1); }
-      if (i === 2) { show(2024, false); ann.transition().attr("opacity", 1); }
-      if (i === 3) { show(2024, false); ann.transition().attr("opacity", 0); }
+      show([2016, 2017, 2024, 2024][i]);
+      ann.transition().delay(i === 1 ? 500 : 0).attr("opacity", i === 1 || i === 2 ? 1 : 0);
     });
   })();
 
-  // =====================================================================
-  // 02 MAP: zooming map, one period at a time
-  // =====================================================================
+  // 02 map
   (function map() {
     const frame = document.getElementById("map-frame");
     const W = 900, H = 640;
@@ -186,8 +176,8 @@
       return [k, tx, ty];
     }
 
-    // ---- close-up: real building outlines around the largest new Prince William site ----
-    const PERIOD_COL = ["#CFE6DF", "#7CB8A7", "#2E7564"];   // design brief pal_period, light = earlier
+    // close-up
+    const PERIOD_COL = ["#CFE6DF", "#7CB8A7", "#2E7564"];
     const anchor = nova.filter(s => s.a === "P" && s.y >= 2020).sort((a, b) => b.p - a.p)[0];
     const countyLines = g.select("g").selectAll("path");
     const fp = g.insert("g", "g:nth-child(2)").attr("opacity", 0);
@@ -199,7 +189,7 @@
     const [ex] = proj([anchor.lon + 0.065, anchor.lat]);
     const [, ey] = proj([anchor.lon, anchor.lat + 0.05]);
     const closeB = [[cx - (ex - cx), cy - (cy - ey)], [cx + (ex - cx), cy + (cy - ey)]];
-    // fixed overlay for the close-up: county names in view, scale bar, period key, locator map
+    // close-up overlay: county labels, scale bar, key, locator
     const over = svg.append("g").attr("opacity", 0).style("pointer-events", "none");
     const cLabels = over.append("g");
     const scale = over.append("g").attr("transform", `translate(${W - 200},${H - 30})`);
@@ -217,17 +207,14 @@
     const locBox = loc.append("rect").attr("fill", "none").attr("stroke", PEAK).attr("stroke-width", 2);
     function setCloseOverlay(k, tx, ty) {
       const inv = (sx, sy) => proj.invert([(sx - tx) / k, (sy - ty) / k]);
-      // locator rectangle
       const a = lp(inv(0, 80)), b = lp(inv(W, H));
       locBox.attr("x", a[0]).attr("y", a[1]).attr("width", Math.max(3, b[0] - a[0])).attr("height", Math.max(3, b[1] - a[1]));
-      // scale bar: 1 km
       const p0 = proj([anchor.lon, anchor.lat]);
       const kmLon = 1 / (111.32 * Math.cos(anchor.lat * Math.PI / 180));
       const px = (proj([anchor.lon + kmLon, anchor.lat])[0] - p0[0]) * k;
       scale.selectAll("*").remove();
       scale.append("rect").attr("width", px).attr("height", 4).attr("y", -6).attr("fill", INK);
       scale.append("text").attr("class", "lab").attr("x", px + 8).attr("y", 0).text("1 km");
-      // label each county that covers part of the view, at the middle of its visible part
       const pts = {};
       for (let i = 1; i < 16; i++) for (let j = 1; j < 12; j++) {
         const sx = W * i / 16, sy = 80 + (H - 120) * j / 12, ll = inv(sx, sy);
@@ -289,11 +276,9 @@
     });
   })();
 
-  // =====================================================================
-  // 03 LOAD: always-on draw of the sites built so far, against in-state capacity
-  // =====================================================================
+  // 03 load
   (function load() {
-    const CAP = 29.147;   // GW, EIA State Electricity Profile 2024, net summer capacity
+    const CAP = 29.147;   // GW, EIA 2024
     const W = 720, H = 420, m = { t: 24, r: 16, b: 38, l: 48 };
     const svg = d3.select("#load-chart").append("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("height", "auto");
     const y0 = 2012;
@@ -311,7 +296,6 @@
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
       .call(d3.axisBottom(x).ticks(7).tickFormat(d3.format("d")).tickSize(0).tickPadding(10))
       .call(g => g.select(".domain").attr("stroke", INK));
-    // benchmark: Virginia in-state capacity (EIA), a dashed Ink reference line
     svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(CAP)).attr("y2", y(CAP)).attr("stroke", INK).attr("stroke-dasharray", "5 4");
     svg.append("text").attr("class", "lab").attr("x", m.l + 6).attr("y", y(CAP) - 8).style("fill", INK)
       .text(`All power plant capacity in Virginia, 2024: ${CAP.toFixed(1)} GW (EIA)`);
@@ -326,7 +310,6 @@
     labs.append("line").attr("x1", x(2024)).attr("x2", x(2024)).attr("y1", y(L.gw)).attr("y2", y(CAP)).attr("stroke", SLATE);
     labs.append("text").attr("class", "lab-strong").attr("x", x(2024) - 6).attr("y", y((L.gw + CAP) / 2)).attr("text-anchor", "end")
       .text(`${L.gw.toFixed(1)} GW = ${pct(L.gw / CAP)} of capacity`);
-    // hover
     const hov = svg.append("g").attr("opacity", 0);
     const hLine = hov.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", INK).attr("stroke-dasharray", "2 3");
     const hDot = hov.append("circle").attr("r", 5).attr("fill", INK).attr("stroke", "#fff").attr("stroke-width", 2);
@@ -339,7 +322,6 @@
           `<span class="m">${pct(d.gw / CAP)} of 2024 in-state capacity &middot; about ${fmt(d.gw * 8.76)} TWh a year</span>`);
       })
       .on("mouseleave", () => { hov.attr("opacity", 0); hideTip(); });
-    // reveal: grow the areas from zero, year by year, then show the labels
     onVisible(document.getElementById("load"), () => {
       const t = svg.transition().duration(dur(1600)).ease(d3.easeCubicOut);
       itArea.transition(t).attr("d", d3.area().x(d => x(d.yr)).y0(y(0)).y1(d => y(d.it)).curve(d3.curveMonotoneX)(rows));
@@ -349,9 +331,7 @@
     }, 0.35);
   })();
 
-  // =====================================================================
-  // 04 GRID: beeswarm of distances, by period
-  // =====================================================================
+  // 04 grid
   (function swarm() {
     const W = 1100, H = 500, m = { t: 30, r: 30, b: 44, l: 120 };
     const svg = d3.select("#swarm-chart").append("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("height", "auto");
@@ -413,11 +393,9 @@
   })();
 
 
-  // =====================================================================
-  // HEATMAP: predicted power added, area x year
-  // =====================================================================
+  // heatmap
   (function heat() {
-    const POWER = ["#FCE6AE", "#F4B13F", "#E06A2E", "#A42C68", "#4A2377"];   // design brief pal_power
+    const POWER = ["#FCE6AE", "#F4B13F", "#E06A2E", "#A42C68", "#4A2377"];
     const areas = ["L", "P", "F", "O"], years = d3.range(2011, 2025);
     const cells = [];
     areas.forEach(a => years.forEach(y => {
@@ -432,7 +410,7 @@
     const color = d3.scaleLinear(d3.range(5).map(i => i / 4 * maxMW), POWER).interpolate(d3.interpolateLab);
     svg.append("g").selectAll("text").data(years).join("text").attr("class", "lab").attr("text-anchor", "middle")
       .attr("x", d => x(d) + x.bandwidth() / 2).attr("y", m.t - 8).text(d => d);
-    const rowLab = svg.append("g").selectAll("text").data(areas).join("text").attr("class", "lab-strong")
+    svg.append("g").selectAll("text").data(areas).join("text").attr("class", "lab-strong")
       .attr("x", m.l - 12).attr("y", d => y(d) + y.bandwidth() / 2 + 5).attr("text-anchor", "end")
       .style("font-weight", d => d === "P" ? 700 : 400).style("fill", d => d === "P" ? SIGNAL : INK).text(d => NAME[d]);
     const rects = svg.append("g").selectAll("rect").data(cells).join("rect")
@@ -447,7 +425,6 @@
       .attr("x", c => x(c.y) + x.bandwidth() / 2).attr("y", c => y(c.a) + y.bandwidth() / 2 + 5).attr("text-anchor", "middle")
       .style("font-size", "13px").style("font-family", "var(--sans)").style("pointer-events", "none")
       .style("fill", c => c.mw > maxMW * 0.45 ? "#fff" : INK).attr("opacity", 0).text(c => fmt(c.mw));
-    // legend: continuous ramp with ticks
     const lw = 280, lx = m.l, ly = H - 34;
     const grad = svg.append("defs").append("linearGradient").attr("id", "heat-grad");
     POWER.forEach((c, i) => grad.append("stop").attr("offset", `${i * 25}%`).attr("stop-color", c));
@@ -463,15 +440,12 @@
     }, 0.3);
   })();
 
-  // =====================================================================
-  // WAFFLE: facility types, share of sites vs share of predicted power
-  // =====================================================================
+  // waffle
   (function waffle() {
-    const TYPES = ["Enterprise", "Colocation", "Hyperscale", "Large Campus"];          // design brief fixed order
-    // four clearly different hues (validated for color vision deficiency); Large Campus keeps Signal blue
+    const TYPES = ["Enterprise", "Colocation", "Hyperscale", "Large Campus"];
     const TCOL = { "Enterprise": "#1FA38C", "Colocation": "#A42C68", "Hyperscale": "#E08A1E", "Large Campus": SIGNAL };
     const TTXT = { "Enterprise": "#147A68", "Colocation": "#8E1F62", "Hyperscale": "#A35F00", "Large Campus": SIGNAL };
-    // round shares to 100 squares with the largest-remainder method, so each grid sums to 100
+    // largest-remainder rounding to 100 squares
     function squares(val) {
       const tot = sum(TYPES, val), raw = TYPES.map(t => val(t) / tot * 100);
       const out = raw.map(Math.floor);
@@ -491,7 +465,6 @@
     panels.forEach((pnl, pi) => {
       const g = svg.append("g").attr("transform", `translate(${gx[pi]},40)`);
       g.append("text").attr("class", "lab-strong").attr("x", 0).attr("y", -14).style("font-size", "16px").text(pnl.name);
-      // scale note: what one square stands for
       const key = g.append("g").attr("transform", `translate(0,${grid + 22})`);
       key.append("rect").attr("width", 14).attr("height", 14).attr("y", -11).attr("rx", 2).attr("fill", "none").attr("stroke", INK);
       key.append("text").attr("class", "lab").attr("x", 22).attr("y", 0).style("fill", INK)
@@ -499,7 +472,6 @@
                        : `= 1% of predicted power, about ${fmt(sum(sites, s => s.p) / 100)} MW`);
       key.append("text").attr("class", "lab").attr("x", 0).attr("y", 20)
         .text(pi === 0 ? `100 squares = all ${sites.length} sites` : `100 squares = all ${fmt(sum(sites, s => s.p))} MW`);
-      // fill row by row from the bottom left, so each type forms a block
       pnl.d.cells.forEach((t, i) => {
         const col = i % 10, row = 9 - Math.floor(i / 10);
         all.push(g.append("rect").datum({ t, i, pi }).attr("x", col * (size + gap)).attr("y", row * (size + gap))
@@ -507,7 +479,6 @@
       });
     });
     const rects = d3.selectAll(all);
-    // direct labels between the grids, in the fixed order, with both percentages
     const mid = svg.append("g").attr("transform", `translate(${W / 2},${40 + 40})`);
     TYPES.slice().reverse().forEach((t, i) => {
       const row = mid.append("g").attr("transform", `translate(0,${i * 80})`).style("cursor", "default").datum(t);
@@ -530,9 +501,7 @@
     }, 0.3);
   })();
 
-  // =====================================================================
-  // 05 EXPLORER
-  // =====================================================================
+  // 05 explorer
   (function explorer() {
     const W = 640, H = 560;
     const novaGeo = { type: "FeatureCollection", features: DATA.counties.features.filter(f => f.properties.nova) };
@@ -610,7 +579,7 @@
         `to substation <b>${fmt(s.ds)} m</b> &middot; line <b>${fmt(s.dt)} m</b> &middot; homes <b>${fmt(s.dr)} m</b>`);
       const sp = right.append("svg").attr("viewBox", "0 0 300 84");
       const xs = d3.scaleLinear([0, 23], [4, 296]);
-      const ys = d3.scaleLinear([0, d3.max(s.k) * 1.1], [80, 22]);
+      const ys = d3.scaleLinear([0, d3.max(s.h) * 1.1], [80, 22]);
       sp.append("path").attr("d", d3.area().x((d, i) => xs(i)).y0(80).y1(d => ys(d))(s.h)).attr("fill", "#E3EAF4");
       sp.append("path").attr("d", d3.line().x((d, i) => xs(i)).y(d => ys(d))(s.h)).attr("fill", "none").attr("stroke", SIGNAL).attr("stroke-width", 1.8);
       sp.append("text").attr("class", "lab").attr("x", 4).attr("y", 13).text(`24-hour load from 0 MW, typical day: ${fmt(d3.min(s.h))} to ${fmt(d3.max(s.h))} MW`);
